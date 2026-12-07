@@ -3,17 +3,21 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 from langchain_anthropic import ChatAnthropic
 from langchain_core.prompts import ChatPromptTemplate
+from sentence_transformers import CrossEncoder
+from config import get_embeddings, DB_DIR, COLLECTION, RERANK_MODEL
 
 load_dotenv()
 
 # --- Set up the three pieces: embeddings, database, LLM ---
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+from config import get_embeddings, DB_DIR, COLLECTION
+embeddings = get_embeddings()
 db = Chroma(
     persist_directory="chroma_db",
     embedding_function=embeddings,
     collection_name="pcaob_standards",
 )
 llm = ChatAnthropic(model="claude-haiku-4-5", temperature=0, max_tokens=600)
+reranker = CrossEncoder(RERANK_MODEL)
 
 # --- The prompt: the rules the model must follow ---
 PROMPT = ChatPromptTemplate.from_messages([
@@ -38,13 +42,19 @@ def format_sources(docs):
     )
 
 
-def answer(question, k=4):
-    """Retrieve k chunks, build the prompt, and ask the LLM."""
-    docs = db.similarity_search(question, k=k)                       # 1. Retrieve
-    messages = PROMPT.format_messages(                                # 2. Augment
-        context=format_sources(docs), question=question
-    )
-    response = llm.invoke(messages)                                   # 3. Generate
+def answer(question, k=4, candidates=20):
+    """Retrieve broadly, rerank precisely, then ask the LLM."""
+    # 1. Retrieve: broad vector search
+    pool = db.similarity_search(question, k=candidates)
+
+    # 2. Rerank: score each (question, chunk) pair and keep the best k
+    scores = reranker.predict([(question, doc.page_content) for doc in pool])
+    ranked = sorted(zip(pool, scores), key=lambda item: item[1], reverse=True)
+    docs = [doc for doc, score in ranked[:k]]
+
+    # 3. Augment + Generate
+    messages = PROMPT.format_messages(context=format_sources(docs), question=question)
+    response = llm.invoke(messages)
     return response.content, docs
 
 

@@ -4,7 +4,7 @@ from pypdf import PdfReader
 from langchain_core.documents import Document
 import shutil
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
+from config import get_embeddings, DB_DIR, COLLECTION, CHUNK_SIZE, CHUNK_OVERLAP
 from langchain_chroma import Chroma
 
 DATA_DIR = "data"
@@ -55,11 +55,9 @@ for filename in sorted(os.listdir(DATA_DIR)):
 
 print(f"\nTotal clean pages: {len(documents)}")
 
-DB_DIR = "chroma_db"
-COLLECTION = "pcaob_standards"
 
 # 1. Split the clean pages into overlapping chunks
-splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
 chunks = splitter.split_documents(documents)
 print(f"\nCreated {len(chunks)} chunks")
 for standard in ["AS1215", "AS2401", "AS2415"]:
@@ -72,7 +70,7 @@ if os.path.exists(DB_DIR):
 
 # 3. Embed every chunk and save to Chroma
 print("\nEmbedding chunks (this can take a minute)...")
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+embeddings = get_embeddings()
 Chroma.from_documents(
     documents=chunks,
     embedding=embeddings,

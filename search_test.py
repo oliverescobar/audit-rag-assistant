@@ -2,7 +2,8 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 
 # Open the saved database (same model and collection name as ingest.py)
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+from config import get_embeddings, DB_DIR, COLLECTION
+embeddings = get_embeddings()
 db = Chroma(
     persist_directory="chroma_db",
     embedding_function=embeddings,

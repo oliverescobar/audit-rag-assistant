@@ -8,7 +8,8 @@ load_dotenv()
 print("API key found:", bool(os.getenv("ANTHROPIC_API_KEY")))
 
 # 2. Does the local embedding model work?
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+from config import get_embeddings, DB_DIR, COLLECTION
+embeddings = get_embeddings()
 vector = embeddings.embed_query("What is audit documentation?")
 print("Embedding length:", len(vector))
 
