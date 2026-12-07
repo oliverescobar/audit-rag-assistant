@@ -50,7 +50,10 @@ def answer(question, k=4, candidates=20):
     # 2. Rerank: score each (question, chunk) pair and keep the best k
     scores = reranker.predict([(question, doc.page_content) for doc in pool])
     ranked = sorted(zip(pool, scores), key=lambda item: item[1], reverse=True)
-    docs = [doc for doc, score in ranked[:k]]
+    docs = []
+    for doc, score in ranked[:k]:
+        doc.metadata["rerank_score"] = float(score)
+        docs.append(doc)
 
     # 3. Augment + Generate
     messages = PROMPT.format_messages(context=format_sources(docs), question=question)
